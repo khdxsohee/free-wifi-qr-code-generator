@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#070B18">
+<title>WiFi QR Studio - Scan to connect</title>
+<meta name="description" content="Type your SSID and password, and a WiFi QR code builds live. 100% offline, no signup.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070B18'/%3E%3Cpath d='M7 14a13 13 0 0 1 18 0M10.5 18a8 8 0 0 1 11 0M14 22a3.5 3.5 0 0 1 4 0' stroke='%2322D3EE' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='16' cy='25.5' r='1.8' fill='%23A3E635'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+/* ============ PALETTE - signal spectrum ============ */
+:root{
+  --ink:#05070F; --bg0:#070B18;
+  --panel:rgba(13,18,38,.68); --panel2:rgba(18,25,50,.55);
+  --line:rgba(148,180,255,.14); --line2:rgba(148,180,255,.30);
+  --text:#EAF1FF; --mut:#9FB0D0; --dim:#67769A;
+  --cyan:#22D3EE; --blue:#4F7CFF; --green:#A3E635; --magenta:#FF3DA6;
+  --amber:#FFB020; --red:#FF4D5E; --ok:#34D399; --info:#60A5FA;
+  --bgBlur:6px; --dimA:.62;
+  --disp:'Space Grotesk',ui-sans-serif,system-ui,sans-serif;
+  --body:'Inter',ui-sans-serif,system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0;scrollbar-width:thin;scrollbar-color:var(--cyan) rgba(148,180,255,.08)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:rgba(9,13,28,.7)}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--cyan),var(--blue));border-radius:99px;border:2px solid rgba(9,13,28,.9)}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#67E8F9,#8FA9FF)}
+::selection{background:rgba(34,211,238,.35);color:#fff}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--body);background:var(--bg0);color:var(--text);
+  min-height:100vh;overflow-x:clip;-webkit-font-smoothing:antialiased;line-height:1.5;
+}
+button{font-family:inherit;color:inherit}
+input,select,output{font-family:inherit}
+
+/* ============ BACKGROUND LAYERS ============ */
+#bgVisual{position:fixed;inset:-4%;z-index:0;filter:blur(var(--bgBlur)) saturate(1.15);transform:scale(1.06);transition:filter .25s ease;pointer-events:none}
+#aurora{position:absolute;inset:0;background:
+  radial-gradient(90% 70% at 80% -10%,rgba(79,124,255,.16),transparent 60%),
+  radial-gradient(70% 60% at 10% 110%,rgba(255,61,166,.10),transparent 60%),
+  linear-gradient(165deg,#0A1026 0%,#070B18 45%,#0A0E22 100%)}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);mix-blend-mode:screen;transition:opacity 1s ease}
+.b1{width:54vw;height:54vw;left:-14vw;top:-20vh;opacity:.55;background:radial-gradient(circle at 35% 35%,#22D3EE,transparent 65%);animation:drift1 34s ease-in-out infinite alternate}
+.b2{width:46vw;height:46vw;right:-14vw;top:-10vh;opacity:.5;background:radial-gradient(circle at 60% 40%,#4F7CFF,transparent 65%);animation:drift2 41s ease-in-out infinite alternate}
+.b3{width:44vw;height:44vw;left:20vw;bottom:-30vh;opacity:.32;background:radial-gradient(circle at 50% 50%,#FF3DA6,transparent 65%);animation:drift3 47s ease-in-out infinite alternate}
+.b4{width:34vw;height:34vw;right:6vw;bottom:-22vh;opacity:.28;background:radial-gradient(circle at 50% 50%,#A3E635,transparent 65%);animation:drift1 38s ease-in-out infinite alternate-reverse}
+@keyframes drift1{from{transform:translate(0,0) scale(1)}to{transform:translate(7vw,6vh) scale(1.18) rotate(8deg)}}
+@keyframes drift2{from{transform:translate(0,0) scale(1.1)}to{transform:translate(-6vw,8vh) scale(.94) rotate(-10deg)}}
+@keyframes drift3{from{transform:translate(0,0) scale(1)}to{transform:translate(8vw,-7vh) scale(1.22)}}
+#bgPhoto{position:absolute;inset:0;background-image:url('background.jpg');background-size:cover;background-position:center;opacity:0;transition:opacity 1.2s ease}
+#bgPhoto.on{opacity:1}
+#bgVisual.has-photo .blob{opacity:.14}
+#bgScrim{position:fixed;inset:0;z-index:1;pointer-events:none;transition:background .25s ease;background:
+  radial-gradient(120% 90% at 72% 8%,transparent 30%,rgba(3,5,12,.55) 100%),
+  linear-gradient(180deg,rgba(5,8,18,calc(var(--dimA)*.92)) 0%,rgba(5,8,18,var(--dimA)) 42%,rgba(5,8,18,calc(var(--dimA)*1.04)) 100%)}
+#grain{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.055;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* ============ HEADER ============ */
+header{position:fixed;top:0;left:0;right:0;z-index:60;height:64px;display:flex;align-items:center;gap:18px;
+  padding:0 clamp(14px,3vw,30px);background:rgba(7,10,24,.72);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);
+  border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--text);flex:none}
+.brand-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;
+  background:linear-gradient(135deg,var(--cyan),var(--blue));box-shadow:0 4px 18px rgba(34,211,238,.35)}
+.brand-ico svg{width:20px;height:20px}
+.brand-ico .a1{animation:arcPulse 2.4s ease-in-out infinite}
+.brand-ico .a2{animation:arcPulse 2.4s ease-in-out .3s infinite}
+.brand-ico .a3{animation:arcPulse 2.4s ease-in-out .6s infinite}
+@keyframes arcPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.brand b{font-family:var(--disp);font-size:17px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+.brand b em{font-style:normal;background:linear-gradient(90deg,var(--cyan),var(--green));-webkit-background-clip:text;background-clip:text;color:transparent}
+nav{display:flex;gap:4px;margin-left:6px}
+.nav-link{font-size:11.5px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut);text-decoration:none;
+  padding:7px 12px;border-radius:9px;transition:.18s;border:1px solid transparent}
+.nav-link:hover{color:var(--text);background:rgba(148,180,255,.08)}
+.nav-link.active{color:var(--cyan);border-color:rgba(34,211,238,.3);background:rgba(34,211,238,.08)}
+.h-spacer{flex:1}
+.h-pill{display:flex;align-items:center;gap:8px;height:36px;padding:0 13px;border-radius:99px;cursor:pointer;
+  background:rgba(148,180,255,.07);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--mut);transition:.18s;white-space:nowrap}
+.h-pill:hover{border-color:var(--line2);color:var(--text);transform:translateY(-1px)}
+.h-pill svg{width:15px;height:15px;flex:none}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--dim)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px rgba(52,211,153,.8)}
+.dot.warn{background:var(--amber);box-shadow:0 0 8px rgba(255,176,32,.8)}
+#soundBtn.on{color:var(--cyan);border-color:rgba(34,211,238,.35)}
+
+/* ============ LAYOUT ============ */
+main{position:relative;z-index:5;max-width:1240px;margin:0 auto;padding:96px clamp(14px,3vw,30px) 30px}
+section{scroll-margin-top:88px}
+.hero{display:grid;grid-template-columns:1fr auto;gap:26px;align-items:end;margin-bottom:26px}
+.overline{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:3px;color:var(--cyan);display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.overline::before{content:'';width:26px;height:1px;background:linear-gradient(90deg,var(--cyan),transparent)}
+h1{font-family:var(--disp);font-size:clamp(30px,4.6vw,52px);font-weight:700;line-height:1.04;letter-spacing:-1px}
+h1 .grad{background:linear-gradient(92deg,var(--cyan) 5%,var(--green) 48%,var(--magenta) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin-top:12px;color:var(--mut);font-size:15px;max-width:560px}
+.hero p b{color:var(--text);font-weight:600}
+.steps{display:flex;list-style:none;gap:0;align-items:center;padding-bottom:6px}
+.steps li{display:flex;align-items:center;gap:10px}
+.steps li+li::before{content:'›';color:var(--dim);font-size:20px;margin:0 14px}
+.steps b{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:13px;
+  background:linear-gradient(135deg,rgba(34,211,238,.2),rgba(79,124,255,.2));border:1px solid rgba(34,211,238,.4);color:var(--cyan)}
+.steps strong{display:block;font-size:13px;font-weight:600}
+.steps span{display:block;font-size:11px;color:var(--dim)}
+.badges{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.badge{font-size:11px;font-weight:600;letter-spacing:.4px;color:var(--mut);padding:5px 11px;border-radius:99px;border:1px solid var(--line);background:rgba(148,180,255,.05);display:flex;align-items:center;gap:6px}
+.badge i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px rgba(163,230,53,.9)}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 408px;gap:22px;align-items:start;
+  grid-template-areas:"net side" "des side" "scn side" "svd side"}
+#network{grid-area:net}#design{grid-area:des}#scene{grid-area:scn}#saved{grid-area:svd}
+.preview-col{grid-area:side;position:relative}
+.preview-stick{position:sticky;top:86px;z-index:1}
+.rings{position:absolute;left:50%;top:250px;z-index:0;pointer-events:none}
+.rings i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(34,211,238,.12);animation:ringPulse 7s ease-in-out infinite}
+.rings i:nth-child(1){width:470px;height:470px}
+.rings i:nth-child(2){width:610px;height:610px;animation-delay:1.4s;border-color:rgba(79,124,255,.10)}
+.rings i:nth-child(3){width:760px;height:760px;animation-delay:2.8s;border-color:rgba(255,61,166,.07)}
+@keyframes ringPulse{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.55}50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}
+
+/* ============ PANELS ============ */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px;
+  backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);
+  box-shadow:0 18px 50px rgba(2,4,12,.45);transition:border-color .25s}
+.panel:hover{border-color:var(--line2)}
+.p-head{display:flex;align-items:baseline;gap:12px;margin-bottom:18px}
+.p-num{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--cyan);letter-spacing:1px}
+.p-head h2{font-family:var(--disp);font-size:18px;font-weight:600;letter-spacing:-.2px}
+.p-head .sub{font-size:12px;color:var(--dim);margin-left:auto;text-align:right}
+
+label.f-label{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;font-weight:600;color:var(--mut);margin-bottom:7px;letter-spacing:.2px}
+.count{font-family:var(--mono);font-size:10.5px;color:var(--dim);font-weight:400}
+.field{margin-bottom:16px}
+.in-wrap{position:relative}
+input[type=text],input[type=password],select{
+  width:100%;background:rgba(5,8,20,.62);border:1px solid var(--line);border-radius:12px;color:var(--text);
+  padding:12px 14px;font-size:15px;outline:none;transition:border-color .18s,box-shadow .18s}
+input::placeholder{color:var(--dim)}
+input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,211,238,.16)}
+input:disabled{opacity:.45;cursor:not-allowed}
+input.err{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(255,77,94,.15)!important}
+select{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:36px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2322D3EE' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;background:transparent;border-radius:9px;cursor:pointer;display:grid;place-items:center;color:var(--dim);transition:.15s}
+.eye:hover{color:var(--cyan);background:rgba(34,211,238,.1)}
+.eye svg{width:18px;height:18px}
+.f-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.note{font-size:12px;margin-top:8px;display:flex;gap:7px;align-items:flex-start;line-height:1.45}
+.note svg{width:14px;height:14px;flex:none;margin-top:2px}
+.note.warn{color:var(--amber)}.note.err{color:var(--red)}.note.info{color:var(--info)}.note.ok{color:var(--ok)}
+[hidden]{display:none!important}
+
+/* strength */
+.strength{display:flex;align-items:center;gap:10px;margin-top:10px}
+.s-bars{display:flex;gap:4px;flex:1;max-width:150px}
+.s-bars i{height:5px;flex:1;border-radius:99px;background:rgba(148,180,255,.14);transition:background .25s}
+.strength[data-s="1"] .s-bars i:nth-child(-n+1){background:var(--red)}
+.strength[data-s="2"] .s-bars i:nth-child(-n+2){background:var(--amber)}
+.strength[data-s="3"] .s-bars i:nth-child(-n+3){background:var(--green)}
+.strength[data-s="4"] .s-bars i{background:var(--cyan)}
+.s-lbl{font-size:11.5px;font-weight:600;color:var(--dim)}
+.strength[data-s="1"] .s-lbl{color:var(--red)}.strength[data-s="2"] .s-lbl{color:var(--amber)}
+.strength[data-s="3"] .s-lbl{color:var(--green)}.strength[data-s="4"] .s-lbl{color:var(--cyan)}
+
+/* toggle */
+.tgl-row{display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid var(--line);border-radius:13px;background:rgba(5,8,20,.4);cursor:pointer;transition:border-color .18s}
+.tgl-row:hover{border-color:var(--line2)}
+.tgl-txt{flex:1;min-width:0}
+.tgl-txt b{display:block;font-size:13px;font-weight:600}
+.tgl-txt span{display:block;font-size:11px;color:var(--dim)}
+.switch{position:relative;width:44px;height:24px;flex:none}
+.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.switch i{position:absolute;inset:0;background:rgba(148,180,255,.14);border:1px solid var(--line2);border-radius:99px;transition:.2s}
+.switch i::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#9FB0D0;transition:.2s}
+.switch input:checked+i{background:linear-gradient(135deg,var(--cyan),var(--blue));border-color:transparent;box-shadow:0 2px 10px rgba(34,211,238,.35)}
+.switch input:checked+i::after{left:23px;background:#04121F}
+.switch input:focus-visible+i{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* ranges */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:99px;outline:none;cursor:pointer;
+  background:linear-gradient(90deg,var(--cyan) 50%,rgba(148,180,255,.14) 50%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--cyan);
+  box-shadow:0 0 0 4px rgba(34,211,238,.15),0 2px 8px rgba(0,0,0,.5);transition:transform .15s;cursor:grab}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}
+input[type=range]::-webkit-slider-thumb:active{cursor:grabbing;transform:scale(1.05)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--cyan);box-shadow:0 0 0 4px rgba(34,211,238,.15);cursor:grab}
+input[type=range]:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.r-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.r-row output{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--cyan)}
+
+/* colors */
+.color-row{display:flex;gap:9px;align-items:center}
+input[type=color]{width:46px;height:42px;padding:0;border:1px solid var(--line);border-radius:11px;background:rgba(5,8,20,.6);cursor:pointer;flex:none}
+input[type=color]::-webkit-color-swatch-wrapper{padding:4px}
+input[type=color]::-webkit-color-swatch{border:none;border-radius:7px}
+input[type=color]::-moz-color-swatch{border:none;border-radius:7px}
+.hex{flex:1;min-width:0;font-family:var(--mono);font-size:13px;text-transform:uppercase;padding:11px 12px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;cursor:pointer;font-weight:600;font-size:13.5px;
+  padding:12px 18px;border-radius:13px;transition:transform .16s,box-shadow .16s,filter .16s,background .16s;letter-spacing:.2px;white-space:nowrap}
+.btn svg{width:16px;height:16px;flex:none}
+.btn:active{transform:scale(.965)}
+.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.btn:disabled{opacity:.38;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.btn-pri{background:linear-gradient(135deg,var(--cyan),var(--blue));color:#041018;box-shadow:0 6px 22px rgba(34,211,238,.3)}
+.btn-pri:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 10px 30px rgba(34,211,238,.45)}
+.btn-sec{background:rgba(148,180,255,.08);border:1px solid var(--line2);color:var(--text)}
+.btn-sec:hover:not(:disabled){background:rgba(148,180,255,.14);transform:translateY(-1px);border-color:rgba(148,180,255,.45)}
+.btn-save{background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.4);color:var(--ok)}
+.btn-save:hover:not(:disabled){background:rgba(52,211,153,.18);transform:translateY(-1px);box-shadow:0 6px 20px rgba(52,211,153,.2)}
+.btn-big{width:100%;padding:14px;font-size:15px;border-radius:14px;font-family:var(--disp);font-weight:700;letter-spacing:.3px}
+.btn-row{display:flex;gap:10px;margin-top:18px}
+.btn-row .btn{flex:1}
+.shake{animation:shake .4s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+/* ============ QR CARD ============ */
+.qr-card{position:relative;background:var(--panel);border:1px solid var(--line2);border-radius:22px;padding:20px;
+  backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);
+  box-shadow:0 24px 70px rgba(2,4,12,.6),0 0 0 1px rgba(34,211,238,.06),0 0 60px rgba(34,211,238,.05)}
+.card-fx{position:absolute;inset:-4px;pointer-events:none;z-index:3}
+.card-fx i{position:absolute;inset:0;border:2px solid var(--cyan);border-radius:24px;opacity:0}
+.qr-card.burst .card-fx i{animation:burst .8s ease-out forwards}
+.qr-card.burst .card-fx i:nth-child(2){animation-delay:.12s;border-color:var(--blue)}
+.qr-card.burst .card-fx i:nth-child(3){animation-delay:.24s;border-color:var(--magenta)}
+@keyframes burst{0%{opacity:.8;transform:scale(.97)}100%{opacity:0;transform:scale(1.18)}}
+.card-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.card-wifi{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--cyan),var(--blue));box-shadow:0 5px 18px rgba(34,211,238,.4)}
+.card-wifi svg{width:22px;height:22px}
+.card-title{flex:1;min-width:0}
+.card-title b{display:block;font-family:var(--disp);font-size:17px;font-weight:700;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-tags{display:flex;gap:6px;margin-top:3px}
+.tag{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:1px;padding:2px 8px;border-radius:99px}
+.tag-sec{color:var(--info);background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.3)}
+.tag-sec.open{color:var(--amber);background:rgba(255,176,32,.12);border-color:rgba(255,176,32,.35)}
+.tag-hid{color:var(--amber);background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.3)}
+.live{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:1.5px;color:var(--ok);flex:none}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:livePulse 1.8s ease-in-out infinite}
+@keyframes livePulse{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.6)}50%{box-shadow:0 0 0 5px rgba(52,211,153,0)}}
+.qr-frame{position:relative;padding:12px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid var(--line);overflow:hidden}
+#qrWrap{position:relative;border-radius:12px;overflow:hidden;line-height:0}
+#qrCanvas{display:block;width:100%;height:auto;border-radius:12px}
+#qrWrap.pop #qrCanvas{animation:qrPop .3s ease}
+@keyframes qrPop{0%{transform:scale(.955);opacity:.5}100%{transform:scale(1);opacity:1}}
+#scanline{position:absolute;left:0;right:0;top:-30%;height:26%;opacity:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(34,211,238,.3) 45%,rgba(163,230,53,.45) 50%,rgba(34,211,238,.3) 55%,transparent)}
+#qrWrap.scan #scanline{animation:sweep .95s ease-in-out forwards}
+@keyframes sweep{0%{top:-30%;opacity:0}12%{opacity:1}88%{opacity:1}100%{top:108%;opacity:0}}
+.card-state{padding:44px 20px;text-align:center;border:1.5px dashed var(--line2);border-radius:18px;background:rgba(5,8,20,.35)}
+.card-state svg{width:44px;height:44px;margin-bottom:14px;opacity:.85}
+.card-state b{display:block;font-family:var(--disp);font-size:15.5px;font-weight:600;margin-bottom:6px}
+.card-state p{font-size:12.5px;color:var(--mut);max-width:260px;margin:0 auto}
+.card-state .btn{margin-top:16px}
+.cap-block{text-align:center;margin-top:15px}
+.cap-scan{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:3.5px;color:var(--cyan)}
+.cap-ssid{font-family:var(--disp);font-size:16px;font-weight:700;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap-hint{font-size:11.5px;color:var(--dim);margin-top:2px}
+.payload{margin-top:16px;background:rgba(4,7,17,.75);border:1px solid var(--line);border-radius:13px;padding:11px 12px}
+.pl-head{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.pl-head span{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:2px;color:var(--dim)}
+.pl-head .meta{margin-left:auto;letter-spacing:.3px;color:var(--dim);font-weight:400;text-align:right}
+.pl-copy{width:26px;height:26px;flex:none;border:none;border-radius:7px;background:rgba(34,211,238,.1);color:var(--cyan);cursor:pointer;display:grid;place-items:center;transition:.15s}
+.pl-copy:hover:not(:disabled){background:rgba(34,211,238,.22)}
+.pl-copy:disabled{opacity:.35;cursor:not-allowed}
+.pl-copy svg{width:13px;height:13px}
+#payloadTxt{font-family:var(--mono);font-size:11px;line-height:1.6;color:#8FE8FF;word-break:break-all;max-height:74px;overflow-y:auto}
+#payloadTxt .k{color:var(--magenta);font-weight:600}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.tips{margin-top:18px;background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:15px 17px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tips b{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:2.5px;color:var(--dim);display:block;margin-bottom:10px}
+.tips li{list-style:none;display:flex;gap:10px;font-size:12px;color:var(--mut);padding:5px 0;line-height:1.45}
+.tips li svg{width:15px;height:15px;flex:none;margin-top:2px}
+
+/* saved chips */
+.chips{display:flex;flex-wrap:wrap;gap:9px}
+.chip{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:99px;background:rgba(5,8,20,.5);overflow:hidden;transition:.18s}
+.chip:hover{border-color:rgba(34,211,238,.45);transform:translateY(-1px);box-shadow:0 5px 16px rgba(34,211,238,.12)}
+.chip-load{display:flex;align-items:center;gap:8px;border:none;background:transparent;cursor:pointer;padding:8px 6px 8px 14px;font-size:12.5px;font-weight:600;color:var(--text)}
+.chip-load svg{width:13px;height:13px;color:var(--cyan);flex:none}
+.chip-load small{font-family:var(--mono);font-size:9px;color:var(--dim);letter-spacing:.5px}
+.chip-del{border:none;background:transparent;color:var(--dim);cursor:pointer;padding:0 12px 0 8px;font-size:15px;transition:.15s;line-height:1}
+.chip-del:hover{color:var(--red)}
+.saved-empty{font-size:12.5px;color:var(--dim);padding:6px 2px}
+
+/* footer */
+footer{position:relative;z-index:5;max-width:1240px;margin:8px auto 0;padding:22px clamp(14px,3vw,30px) 34px;border-top:1px solid var(--line);
+  display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center;font-size:12px;color:var(--dim)}
+footer code{font-family:var(--mono);font-size:11px;color:var(--cyan);background:rgba(34,211,238,.08);padding:2px 7px;border-radius:6px;border:1px solid rgba(34,211,238,.2)}
+footer .kbd{font-family:var(--mono);font-size:10.5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;padding:2px 7px;color:var(--mut)}
+
+/* toasts */
+#toasts{position:fixed;right:18px;bottom:18px;z-index:120;display:flex;flex-direction:column;gap:10px;max-width:min(360px,calc(100vw - 36px))}
+.toast{display:flex;align-items:center;gap:11px;padding:13px 15px;border-radius:14px;font-size:13px;font-weight:500;
+  background:rgba(10,15,32,.92);border:1px solid var(--line2);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 14px 40px rgba(2,4,12,.6);animation:toastIn .3s cubic-bezier(.2,.9,.3,1.2)}
+.toast.out{animation:toastOut .25s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateX(20px)}}
+.toast svg{width:17px;height:17px;flex:none}
+.toast.ok{border-color:rgba(52,211,153,.45)}.toast.ok svg{color:var(--ok)}
+.toast.err{border-color:rgba(255,77,94,.5)}.toast.err svg{color:var(--red)}
+.toast.warn{border-color:rgba(255,176,32,.5)}.toast.warn svg{color:var(--amber)}
+.toast.info{border-color:rgba(96,165,250,.45)}.toast.info svg{color:var(--info)}
+.toast span{flex:1;min-width:0}
+.toast button{border:none;background:rgba(34,211,238,.14);color:var(--cyan);font-weight:700;font-size:12px;padding:6px 12px;border-radius:8px;cursor:pointer;flex:none}
+.toast button:hover{background:rgba(34,211,238,.28)}
+
+/* reveal */
+html.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.3,1)}
+html.js .reveal.in{opacity:1;transform:none}
+.reveal[data-d="1"]{transition-delay:.07s}.reveal[data-d="2"]{transition-delay:.14s}
+.reveal[data-d="3"]{transition-delay:.21s}.reveal[data-d="4"]{transition-delay:.28s}
+
+/* print */
+#printSheet{display:none}
+@media print{
+  html,body{background:#fff!important}
+  body>*{display:none!important}
+  body>#printSheet{display:flex!important}
+  #printSheet{flex-direction:column;align-items:center;justify-content:center;min-height:96vh;text-align:center;color:#000;font-family:var(--body);gap:6px;padding:30px}
+  #printSheet .p-brand{font-family:var(--mono);font-size:10px;letter-spacing:4px;color:#555}
+  #printSheet h2{font-family:var(--disp);font-size:30px;margin:8px 0 0}
+  #printSheet .p-sec{font-size:13px;color:#444;margin-bottom:16px}
+  #printSheet img{width:360px;height:360px;border:1px solid #ddd;border-radius:14px}
+  #printSheet .p-hint{font-size:14px;margin-top:16px;color:#222}
+  #printSheet .p-sub{font-size:11px;color:#777;margin-top:4px}
+}
+
+/* responsive */
+@media (max-width:1080px){
+  .layout{grid-template-columns:1fr;grid-template-areas:"net" "side" "des" "scn" "svd"}
+  .preview-stick{position:static}
+  .rings{display:none}
+  .hero{grid-template-columns:1fr}
+  .steps{padding-bottom:0}
+}
+@media (max-width:760px){nav{display:none}}
+@media (max-width:560px){
+  #bgChipLbl,#soundLbl{display:none}
+  .h-pill{padding:0 11px}
+  .f-grid{grid-template-columns:1fr}
+  .steps li+li::before{margin:0 8px}
+  .steps span{display:none}
+  main{padding-top:84px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<div id="bgVisual" aria-hidden="true">
+  <div id="aurora"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="blob b4"></i></div>
+  <div id="bgPhoto"></div>
+</div>
+<div id="bgScrim" aria-hidden="true"></div>
+<div id="grain" aria-hidden="true"></div>
+
+<header>
+  <a class="brand" href="#top" aria-label="WiFi QR Studio">
+    <span class="brand-ico">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#04121F" stroke-width="2.4" stroke-linecap="round">
+        <path class="a1" d="M3.5 9.5a12.5 12.5 0 0 1 17 0"/>
+        <path class="a2" d="M6.5 13a8 8 0 0 1 11 0"/>
+        <path class="a3" d="M9.5 16.4a3.8 3.8 0 0 1 5 0"/>
+        <circle cx="12" cy="19.4" r="1.3" fill="#04121F" stroke="none"/>
+      </svg>
+    </span>
+    <b>WiFi QR <em>Studio</em></b>
+  </a>
+  <nav aria-label="Sections">
+    <a class="nav-link" data-sec="network" href="#network">Network</a>
+    <a class="nav-link" data-sec="design" href="#design">Style</a>
+    <a class="nav-link" data-sec="scene" href="#scene">Background</a>
+    <a class="nav-link" data-sec="saved" href="#saved">Saved</a>
+  </nav>
+  <div class="h-spacer"></div>
+  <button class="h-pill" id="bgChip" title="Background image status - click to open settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M3.5 17.5l5-4.5 4 3.5 3.5-3 4.5 4"/></svg>
+    <span id="bgChipLbl">background.jpg</span>
+    <i class="dot" id="bgDot"></i>
+  </button>
+  <button class="h-pill on" id="soundBtn" aria-pressed="true" title="Sound on/off">
+    <svg id="icoSoundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6.5 9H3v6h3.5L11 19V5z" fill="currentColor" stroke="none"/><path d="M15 9a4.5 4.5 0 0 1 0 6M17.8 6.5a8.5 8.5 0 0 1 0 11"/></svg>
+    <svg id="icoSoundOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M11 5L6.5 9H3v6h3.5L11 19V5z" fill="currentColor" stroke="none"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+    <span id="soundLbl">Sound: On</span>
+  </button>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="reveal in">
+      <div class="overline">SCAN · CONNECT · DONE</div>
+      <h1>WiFi password?<br><span class="grad">Just scan the QR.</span></h1>
+      <p>Type your network name and password - <b>the QR code builds live</b>. Open a friend's camera, scan it, and the WiFi connects itself. Everything runs in your browser; nothing is uploaded.</p>
+      <div class="badges">
+        <span class="badge"><i></i>100% offline</span>
+        <span class="badge"><i></i>No signup</span>
+        <span class="badge"><i></i>iPhone + Android</span>
+      </div>
+    </div>
+    <ol class="steps reveal in" data-d="2">
+      <li><b>1</b><div><strong>Type</strong><span>SSID + password</span></div></li>
+      <li><b>2</b><div><strong>Scan</strong><span>With the camera</span></div></li>
+      <li><b>3</b><div><strong>Connect</strong><span>That's it</span></div></li>
+    </ol>
+  </div>
+
+  <div class="layout">
+
+    <!-- 01 NETWORK -->
+    <section class="panel reveal" id="network" data-d="1">
+      <div class="p-head"><span class="p-num">01</span><h2>Your WiFi</h2><span class="sub">QR builds live as you type</span></div>
+      <form id="netForm" autocomplete="off">
+        <div class="field">
+          <label class="f-label" for="ssidIn">Network name (SSID) <span class="count" id="ssidCount">0/32</span></label>
+          <input type="text" id="ssidIn" maxlength="32" placeholder="e.g. HomeNet_5G" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="f-label" for="passIn">Password <span class="count" id="passCount">0/63</span></label>
+          <div class="in-wrap">
+            <input type="password" id="passIn" maxlength="63" placeholder="WiFi password" spellcheck="false" autocomplete="new-password" style="padding-right:46px">
+            <button type="button" class="eye" id="eyeBtn" aria-label="Show / hide password">
+              <svg id="icoEye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg id="icoEyeOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M4 4l16 16M9.9 5.9A9.4 9.4 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17.6 17.6 0 0 1-3.3 4M6 8A16.9 16.9 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 3.5-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+          <div class="strength" id="strengthWrap" data-s="0">
+            <div class="s-bars"><i></i><i></i><i></i><i></i></div>
+            <span class="s-lbl" id="strengthLbl">-</span>
+          </div>
+          <div class="note warn" id="passNote" hidden></div>
+        </div>
+        <div class="f-grid" style="margin-bottom:16px">
+          <div>
+            <label class="f-label" for="secSel">Security</label>
+            <select id="secSel">
+              <option value="WPA">WPA / WPA2 / WPA3</option>
+              <option value="WEP">WEP (legacy)</option>
+              <option value="open">Open - no password</option>
+            </select>
+          </div>
+          <div>
+            <label class="f-label">Hidden?</label>
+            <label class="tgl-row" for="hiddenTgl">
+              <span class="tgl-txt"><b>Hidden network</b><span>SSID is not broadcast</span></span>
+              <span class="switch"><input type="checkbox" id="hiddenTgl"><i></i></span>
+            </label>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-pri btn-big" id="genBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></svg>
+          Generate QR
+        </button>
+      </form>
+    </section>
+
+    <!-- 02 DESIGN -->
+    <section class="panel reveal" id="design" data-d="2">
+      <div class="p-head"><span class="p-num">02</span><h2>QR style</h2><span class="sub">Every change applies instantly</span></div>
+      <div class="f-grid" style="margin-bottom:16px">
+        <div>
+          <label class="f-label" for="styleSel">Dot shape</label>
+          <select id="styleSel">
+            <option value="square">Square - classic</option>
+            <option value="rounded">Rounded - soft</option>
+            <option value="dots">Dots - modern</option>
+          </select>
+        </div>
+        <div>
+          <label class="f-label" for="eccSel">Error correction</label>
+          <select id="eccSel">
+            <option value="L">L - 7% recovery</option>
+            <option value="M">M - 15% recovery</option>
+            <option value="Q">Q - 25% recovery</option>
+            <option value="H">H - 30% (for logo)</option>
+          </select>
+        </div>
+      </div>
+      <div class="f-grid" style="margin-bottom:16px">
+        <div>
+          <label class="f-label" for="fgColor">QR color</label>
+          <div class="color-row"><input type="color" id="fgColor" value="#0B1020"><input type="text" class="hex" id="fgHex" maxlength="7" spellcheck="false" aria-label="QR color hex"></div>
+        </div>
+        <div>
+          <label class="f-label" for="bgColor">QR background</label>
+          <div class="color-row"><input type="color" id="bgColor" value="#FFFFFF"><input type="text" class="hex" id="bgHex" maxlength="7" spellcheck="false" aria-label="QR background hex"></div>
+        </div>
+      </div>
+      <div class="field">
+        <div class="r-row"><label class="f-label" for="sizeRange" style="margin:0">Export size (PNG)</label><output id="sizeOut">1024 px</output></div>
+        <input type="range" id="sizeRange" min="256" max="2048" step="128" value="1024">
+      </div>
+      <div class="field">
+        <div class="r-row"><label class="f-label" for="marginRange" style="margin:0">Margin (quiet zone)</label><output id="marginOut">4 modules</output></div>
+        <input type="range" id="marginRange" min="0" max="8" step="1" value="4">
+      </div>
+      <div class="f-grid">
+        <label class="tgl-row" for="logoTgl">
+          <span class="tgl-txt"><b>Center logo</b><span>WiFi mark in the middle</span></span>
+          <span class="switch"><input type="checkbox" id="logoTgl" checked><i></i></span>
+        </label>
+        <label class="tgl-row" for="captionTgl">
+          <span class="tgl-txt"><b>Name caption</b><span>Show SSID on the card</span></span>
+          <span class="switch"><input type="checkbox" id="captionTgl" checked><i></i></span>
+        </label>
+      </div>
+      <div class="note warn" id="designHint" hidden></div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-sec" id="randBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.2" cy="8.2" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.8" cy="8.2" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.2" cy="15.8" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.8" cy="15.8" r="1.2" fill="currentColor" stroke="none"/></svg>
+          Random style
+        </button>
+        <button type="button" class="btn btn-sec" id="resetBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8a9 9 0 1 1-1 6.5M3.5 3v5h5"/></svg>
+          Reset
+        </button>
+      </div>
+    </section>
+
+    <!-- 03 SCENE -->
+    <section class="panel reveal" id="scene" data-d="1">
+      <div class="p-head"><span class="p-num">03</span><h2>Background</h2><span class="sub">Your background.jpg, your control</span></div>
+      <div class="f-grid" style="margin-bottom:16px">
+        <div>
+          <div class="r-row"><label class="f-label" for="blurRange" style="margin:0">Blur</label><output id="blurOut">6 px</output></div>
+          <input type="range" id="blurRange" min="0" max="24" step="1" value="6">
+        </div>
+        <div>
+          <div class="r-row"><label class="f-label" for="dimRange" style="margin:0">Dim (overlay)</label><output id="dimOut">62%</output></div>
+          <input type="range" id="dimRange" min="0" max="90" step="1" value="62">
+        </div>
+      </div>
+      <div class="note info" id="sceneNote" style="margin:0 0 14px"></div>
+      <div class="btn-row" style="margin-top:0">
+        <button type="button" class="btn btn-sec" id="uploadBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+          Choose image
+        </button>
+        <button type="button" class="btn btn-sec" id="restoreBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M3.5 17.5l5-4.5 4 3.5 3.5-3 4.5 4"/></svg>
+          background.jpg
+        </button>
+        <input type="file" id="fileIn" accept="image/*" hidden>
+      </div>
+    </section>
+
+    <!-- 04 SAVED -->
+    <section class="panel reveal" id="saved" data-d="2">
+      <div class="p-head"><span class="p-num">04</span><h2>Saved networks</h2><span class="sub">Stored on this device only</span></div>
+      <div class="chips" id="savedList" role="list"></div>
+      <p class="saved-empty" id="savedEmpty" hidden>No saved networks yet - hit <b>Save</b> on the card and it will appear here.</p>
+    </section>
+
+    <!-- PREVIEW -->
+    <aside class="preview-col">
+      <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="preview-stick">
+        <div class="qr-card reveal" id="qrCard" data-d="2">
+          <div class="card-fx" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="card-head">
+            <span class="card-wifi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#04121F" stroke-width="2.4" stroke-linecap="round">
+                <path d="M3.5 9.5a12.5 12.5 0 0 1 17 0"/><path d="M6.5 13a8 8 0 0 1 11 0"/><path d="M9.5 16.4a3.8 3.8 0 0 1 5 0"/><circle cx="12" cy="19.4" r="1.3" fill="#04121F" stroke="none"/>
+              </svg>
+            </span>
+            <div class="card-title">
+              <b id="cardSsid">-</b>
+              <div class="card-tags"><span class="tag tag-sec" id="secBadge">WPA2</span><span class="tag tag-hid" id="hiddenBadge" hidden>HIDDEN</span></div>
+            </div>
+            <span class="live" title="Live preview"><i></i>LIVE</span>
+          </div>
+
+          <div class="qr-frame" id="qrFrame">
+            <div id="qrWrap">
+              <canvas id="qrCanvas" width="640" height="640" aria-label="WiFi QR code"></canvas>
+              <div id="scanline"></div>
+            </div>
+          </div>
+
+          <div class="card-state" id="emptyState" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 9.5a12.5 12.5 0 0 1 17 0" opacity=".35"/><path d="M6.5 13a8 8 0 0 1 11 0" opacity=".55"/><path d="M9.5 16.4a3.8 3.8 0 0 1 5 0" opacity=".8"/><circle cx="12" cy="19.4" r="1.3" fill="#22D3EE" stroke="none"/></svg>
+            <b>Your QR comes alive here</b>
+            <p>Enter a network name (SSID) above - the code builds itself.</p>
+          </div>
+
+          <div class="card-state" id="errorState" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="#FF4D5E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 20h19L12 3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.4" r=".4" fill="#FF4D5E"/></svg>
+            <b>QR couldn't be built</b>
+            <p id="errorMsg"></p>
+            <button type="button" class="btn btn-sec" id="errorFix" hidden>Fix it - ECC L</button>
+          </div>
+
+          <div class="cap-block" id="captionBlock">
+            <div class="cap-scan">SCAN TO CONNECT</div>
+            <div class="cap-ssid" id="capSsid">-</div>
+            <div class="cap-hint">Scan with your camera - WiFi connects automatically</div>
+          </div>
+
+          <div class="payload">
+            <div class="pl-head">
+              <span>PAYLOAD</span>
+              <span class="meta" id="payloadMeta">-</span>
+              <button type="button" class="pl-copy" id="copyBtn" aria-label="Copy payload" title="Copy">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+            </div>
+            <div id="payloadTxt">-</div>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn btn-pri" id="pngBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>
+              PNG
+            </button>
+            <button type="button" class="btn btn-sec" id="svgBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>
+              SVG
+            </button>
+            <button type="button" class="btn btn-sec" id="printBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5M7 17H4a1.5 1.5 0 0 1-1.5-1.5v-6A1.5 1.5 0 0 1 4 8h16a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 20 17h-3"/><rect x="7" y="14" width="10" height="7"/></svg>
+              Print card
+            </button>
+            <button type="button" class="btn btn-save" id="saveBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg>
+              Save
+            </button>
+          </div>
+        </div>
+
+        <div class="tips reveal" data-d="3">
+          <b>QUICK TIPS</b>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>iPhone Camera and Android's WiFi scanner both read this QR.</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="#A3E635" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8 3.5v5.5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6l8-3.5z"/><path d="M8.8 12l2.3 2.3 4.2-4.5"/></svg>Keep ECC <b>&nbsp;H&nbsp;</b> with the center logo so scans always work.</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="#FFB020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 20h19L12 3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.4" r=".4" fill="#FFB020"/></svg>The QR contains your password - share it only with people you trust.</li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer>
+  <span>🔒 Everything is generated in your browser - no data is uploaded.</span>
+  <span>Name your image <code>background.jpg</code> and save it in the same folder as this HTML file.</span>
+  <span style="margin-left:auto"><span class="kbd">Ctrl / ⌘ + Enter</span> → generate</span>
+</footer>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div id="printSheet">
+  <div class="p-brand">WIFI QR STUDIO</div>
+  <h2 id="printSsid">-</h2>
+  <div class="p-sec" id="printSec">-</div>
+  <img id="printImg" alt="WiFi QR code">
+  <div class="p-hint">Scan with your camera - WiFi connects automatically.</div>
+  <div class="p-sub">Open your phone camera, point it at the QR, and tap "Join".</div>
+</div>
+
+<noscript><div style="position:fixed;inset:0;z-index:999;background:#070B18;color:#EAF1FF;display:grid;place-items:center;font-family:sans-serif;padding:30px;text-align:center">WiFi QR Studio needs JavaScript - please enable it in your browser.</div></noscript>
+
+<script>
+"use strict";
+/* ================================================================
+   QR ENCODER - self-contained (byte mode, versions 1–10, ECC L/M/Q/H)
+   Reed–Solomon over GF(256), ISO/IEC 18004 layout + mask evaluation.
+================================================================ */
+const QREncoder = (() => {
+  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+  let xv = 1;
+  for (let i = 0; i < 255; i++){ EXP[i] = xv; LOG[xv] = i; xv <<= 1; if (xv & 256) xv ^= 0x11D; }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  const mul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
+
+  /* [eccPerBlock, [[numBlocks, dataPerBlock], ...]] per version 1..10 */
+  const TABLE = [
+    {L:[7,[[1,19]]],  M:[10,[[1,16]]], Q:[13,[[1,13]]],        H:[17,[[1,9]]]},
+    {L:[10,[[1,34]]], M:[16,[[1,28]]], Q:[22,[[1,22]]],        H:[28,[[1,16]]]},
+    {L:[15,[[1,55]]], M:[26,[[1,44]]], Q:[18,[[2,17]]],        H:[22,[[2,13]]]},
+    {L:[20,[[1,80]]], M:[18,[[2,32]]], Q:[26,[[2,24]]],        H:[16,[[4,9]]]},
+    {L:[26,[[1,108]]],M:[24,[[2,43]]], Q:[18,[[2,15],[2,16]]], H:[22,[[2,11],[2,12]]]},
+    {L:[18,[[2,68]]], M:[16,[[4,27]]], Q:[24,[[4,19]]],        H:[28,[[4,15]]]},
+    {L:[20,[[2,78]]], M:[18,[[4,31]]], Q:[18,[[2,14],[4,15]]], H:[26,[[4,13],[1,14]]]},
+    {L:[24,[[2,97]]], M:[22,[[2,38],[2,39]]], Q:[22,[[4,18],[2,19]]], H:[26,[[4,14],[2,15]]]},
+    {L:[30,[[2,116]]],M:[22,[[3,36],[2,37]]], Q:[20,[[4,16],[4,17]]], H:[24,[[4,12],[4,13]]]},
+    {L:[18,[[2,68],[2,69]]], M:[26,[[4,43],[1,44]]], Q:[24,[[6,19],[2,20]]], H:[28,[[6,15],[2,16]]]}
+  ];
+  const ALIGN = [[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]];
+  const FMT = {L:1, M:0, Q:3, H:2};
+
+  function genPoly(deg){
+    let g = [1];
+    for (let i = 0; i < deg; i++){
+      const ng = new Array(g.length + 1).fill(0);
+      for (let j = 0; j < g.length; j++){ ng[j] ^= g[j]; ng[j+1] ^= mul(g[j], EXP[i]); }
+      g = ng;
+    }
+    return g;
+  }
+  function rsEcc(data, deg){
+    const g = genPoly(deg), r = new Array(deg).fill(0);
+    for (const b of data){
+      const f = b ^ r.shift(); r.push(0);
+      for (let i = 0; i < deg; i++) r[i] ^= mul(g[i+1], f);
+    }
+    return r;
+  }
+
+  function encode(text, ecl){
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let ver = 0, cap = 0;
+    for (let v = 1; v <= 10; v++){
+      let c = 0; for (const [n, d] of TABLE[v-1][ecl][1]) c += n * d;
+      const need = 4 + (v < 10 ? 8 : 16) + bytes.length * 8;
+      if (need <= c * 8){ ver = v; cap = c; break; }
+    }
+    if (!ver){ const e = new Error('overflow'); e.code = 'overflow'; throw e; }
+
+    const bits = [];
+    const app = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    app(4, 4); app(bytes.length, ver < 10 ? 8 : 16);
+    for (const b of bytes) app(b, 8);
+    app(0, Math.min(4, cap * 8 - bits.length));
+    while (bits.length % 8) bits.push(0);
+    const data = [];
+    for (let i = 0; i < bits.length; i += 8){ let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i+j]; data.push(b); }
+    const pads = [0xEC, 0x11]; let pi = 0;
+    while (data.length < cap) data.push(pads[(pi++) & 1]);
+
+    const [eccLen, groups] = TABLE[ver-1][ecl];
+    const blocks = []; let off = 0;
+    for (const [n, d] of groups) for (let i = 0; i < n; i++){
+      const dd = data.slice(off, off + d); off += d;
+      blocks.push({d: dd, e: rsEcc(dd, eccLen)});
+    }
+    const out = [];
+    const maxD = Math.max.apply(null, blocks.map(b => b.d.length));
+    for (let i = 0; i < maxD; i++) for (const b of blocks) if (i < b.d.length) out.push(b.d[i]);
+    for (let i = 0; i < eccLen; i++) for (const b of blocks) out.push(b.e[i]);
+
+    const size = 17 + ver * 4;
+    const M = Array.from({length: size}, () => new Array(size).fill(false));
+    const F = Array.from({length: size}, () => new Array(size).fill(false));
+    const set = (x, y, v) => { M[y][x] = v; F[y][x] = true; };
+
+    for (let i = 0; i < size; i++){ set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    const finder = (cx, cy) => {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++){
+        const x = cx + dx, y = cy + dy;
+        if (x < 0 || y < 0 || x >= size || y >= size) continue;
+        const d = Math.max(Math.abs(dx), Math.abs(dy));
+        set(x, y, d !== 2 && d !== 4);
+      }
+    };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    const ac = ALIGN[ver-1];
+    for (let i = 0; i < ac.length; i++) for (let j = 0; j < ac.length; j++){
+      if ((i === 0 && j === 0) || (i === 0 && j === ac.length - 1) || (i === ac.length - 1 && j === 0)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++)
+        set(ac[i] + dx, ac[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }
+    const drawFmt = mask => {
+      const d = (FMT[ecl] << 3) | mask; let r = d;
+      for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412;
+      const bit = i => ((b >>> i) & 1) !== 0;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+      set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+      set(8, size - 8, true);
+    };
+    drawFmt(0);
+    if (ver >= 7){
+      let r = ver;
+      for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25);
+      const b = (ver << 12) | r;
+      for (let i = 0; i < 18; i++){
+        const v = ((b >>> i) & 1) !== 0;
+        const a = size - 11 + i % 3, bb = Math.floor(i / 3);
+        set(a, bb, v); set(bb, a, v);
+      }
+    }
+    let bi = 0; const total = out.length * 8;
+    for (let right = size - 1; right >= 1; right -= 2){
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++){
+        for (let j = 0; j < 2; j++){
+          const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+          if (!F[y][x] && bi < total){ M[y][x] = ((out[bi >>> 3] >>> (7 - (bi & 7))) & 1) !== 0; bi++; }
+        }
+      }
+    }
+    const maskFn = [
+      (x, y) => (x + y) % 2 === 0,
+      (x, y) => y % 2 === 0,
+      (x, y) => x % 3 === 0,
+      (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+      (x, y) => (x * y) % 2 + (x * y) % 3 === 0,
+      (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0,
+      (x, y) => ((x + y) % 2 + (x * y) % 3) % 2 === 0
+    ];
+    const apply = m => {
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++)
+        if (!F[y][x] && maskFn[m](x, y)) M[y][x] = !M[y][x];
+    };
+    const penalty = () => {
+      let p = 0;
+      for (let y = 0; y < size; y++){
+        let run = 1;
+        for (let x = 1; x < size; x++){
+          if (M[y][x] === M[y][x-1]) run++;
+          else { if (run >= 5) p += run - 2; run = 1; }
+        }
+        if (run >= 5) p += run - 2;
+      }
+      for (let x = 0; x < size; x++){
+        let run = 1;
+        for (let y = 1; y < size; y++){
+          if (M[y][x] === M[y-1][x]) run++;
+          else { if (run >= 5) p += run - 2; run = 1; }
+        }
+        if (run >= 5) p += run - 2;
+      }
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++){
+        const c = M[y][x];
+        if (c === M[y][x+1] && c === M[y+1][x] && c === M[y+1][x+1]) p += 3;
+      }
+      const P1 = [1,0,1,1,1,0,1,0,0,0,0], P2 = [0,0,0,0,1,0,1,1,1,0,1];
+      const scan = get => {
+        for (let s = 0; s <= size - 11; s++){
+          let a = true, b = true;
+          for (let k = 0; k < 11; k++){
+            const v = get(s + k) ? 1 : 0;
+            if (v !== P1[k]) a = false;
+            if (v !== P2[k]) b = false;
+            if (!a && !b) break;
+          }
+          if (a || b) p += 40;
+        }
+      };
+      for (let y = 0; y < size; y++) scan(k => M[y][k]);
+      for (let x = 0; x < size; x++) scan(k => M[k][x]);
+      let dark = 0;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (M[y][x]) dark++;
+      const tot = size * size;
+      p += (Math.ceil(Math.abs(dark * 20 - tot * 10) / tot) - 1) * 10;
+      return p;
+    };
+    let best = 0, bestP = Infinity;
+    for (let m = 0; m < 8; m++){
+      apply(m); drawFmt(m);
+      const p = penalty();
+      if (p < bestP){ bestP = p; best = m; }
+      apply(m);
+    }
+    apply(best); drawFmt(best);
+    return { size, version: ver, mask: best, ecl, bytes: bytes.length, get: (x, y) => M[y][x] };
+  }
+  return { encode };
+})();
+
+/* ================================================================
+   APP
+================================================================ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+
+const DEFAULTS = {
+  ssid:'HomeNet_5G', pass:'coffee-and-wifi-2026', sec:'WPA', hidden:false,
+  style:'rounded', fg:'#0B1020', bg:'#FFFFFF', margin:4, ecl:'H', logo:true, caption:true,
+  size:1024, blur:6, dim:62, sound:true
+};
+const SETTING_KEYS = ['style','fg','bg','margin','ecl','logo','caption','size','blur','dim','sound'];
+const state = Object.assign({}, DEFAULTS);
+let currentQR = null, currentPayload = '', customBgURL = null, showPass = false;
+
+/* ---------- toasts ---------- */
+const TICONS = {
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.3l2.6 2.7L16 9.5"/></svg>',
+  err:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9 9l6 6M15 9l-6 6"/></svg>',
+  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 20h19L12 3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.3" r=".4" fill="currentColor"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r=".4" fill="currentColor"/></svg>'
+};
+function toast(msg, type, action){
+  type = type || 'info';
+  const box = $('toasts');
+  while (box.children.length >= 3) box.removeChild(box.firstChild);
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = TICONS[type] || TICONS.info;
+  const sp = document.createElement('span'); sp.textContent = msg; el.appendChild(sp);
+  let gone = false;
+  const dismiss = () => { if (gone) return; gone = true; el.classList.add('out'); setTimeout(() => el.remove(), 260); };
+  if (action){
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = action.label;
+    b.addEventListener('click', () => { action.fn(); dismiss(); });
+    el.appendChild(b);
+  }
+  box.appendChild(el);
+  setTimeout(dismiss, action ? 5600 : 3800);
+}
+
+/* ---------- sound ---------- */
+let AC = null;
+const SOUNDS = {
+  tick:[[1500,0,.05,'triangle',.035]],
+  toggle:[[900,0,.06,'sine',.045]],
+  copy:[[1250,0,.05,'sine',.05]],
+  success:[[660,0,.09,'sine',.06],[990,.09,.14,'sine',.06]],
+  save:[[660,0,.07,'triangle',.05],[880,.07,.07,'triangle',.05],[1100,.14,.12,'triangle',.05]],
+  download:[[880,0,.07,'sine',.055],[587,.07,.11,'sine',.055]],
+  error:[[170,0,.18,'square',.035]]
+};
+function beep(name){
+  if (!state.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const t0 = AC.currentTime + .01;
+    (SOUNDS[name] || SOUNDS.tick).forEach(([f, at, dur, type, g]) => {
+      const o = AC.createOscillator(), gn = AC.createGain();
+      o.type = type; o.frequency.value = f;
+      gn.gain.setValueAtTime(0, t0 + at);
+      gn.gain.linearRampToValueAtTime(g, t0 + at + .012);
+      gn.gain.exponentialRampToValueAtTime(.0001, t0 + at + dur);
+      o.connect(gn); gn.connect(AC.destination);
+      o.start(t0 + at); o.stop(t0 + at + dur + .03);
+    });
+  } catch(e){}
+}
+function updateSoundUI(){
+  $('icoSoundOn').hidden = !state.sound;
+  $('icoSoundOff').hidden = state.sound;
+  $('soundLbl').textContent = 'Sound: ' + (state.sound ? 'On' : 'Off');
+  $('soundBtn').classList.toggle('on', state.sound);
+  $('soundBtn').setAttribute('aria-pressed', String(state.sound));
+}
+
+/* ---------- persistence ---------- */
+const persistSettings = debounce(() => {
+  const o = {}; SETTING_KEYS.forEach(k => o[k] = state[k]); store.set('wqr.settings', o);
+}, 250);
+function loadSettings(){
+  const s = store.get('wqr.settings', {});
+  SETTING_KEYS.forEach(k => { if (k in s && typeof s[k] === typeof DEFAULTS[k]) state[k] = s[k]; });
+}
+
+/* ---------- payload + validation ---------- */
+function buildPayload(){
+  const e = s => s.replace(/([\\;,:"])/g, '\\$1');
+  let p = 'WIFI:T:' + (state.sec === 'open' ? 'nopass' : state.sec) + ';S:' + e(state.ssid.trim()) + ';';
+  if (state.sec !== 'open') p += 'P:' + e(state.pass) + ';';
+  if (state.hidden) p += 'H:true;';
+  return p + ';';
+}
+function secLabel(){ return state.sec === 'open' ? 'OPEN' : (state.sec === 'WEP' ? 'WEP' : 'WPA/WPA2'); }
+function updateCounters(){
+  $('ssidCount').textContent = state.ssid.length + '/32';
+  $('passCount').textContent = state.pass.length + '/63';
+}
+function updateStrength(){
+  const wrap = $('strengthWrap');
+  if (state.sec === 'open'){ wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const p = state.pass; let s = 0;
+  if (p.length >= 8) s++;
+  if (p.length >= 12) s++;
+  if (/[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p)) s++;
+  if (/[^A-Za-z0-9]/.test(p)) s++;
+  if (!p.length) s = 0;
+  s = Math.min(4, s);
+  wrap.dataset.s = String(s);
+  $('strengthLbl').textContent = ['-','Weak','Fair','Good','Excellent'][s];
+}
+function updatePassNote(){
+  const n = $('passNote');
+  const warn = (msg, cls) => { n.hidden = false; n.className = 'note ' + cls; n.innerHTML = TICONS[cls === 'err' ? 'err' : (cls === 'info' ? 'info' : 'warn')] + '<span>' + esc(msg) + '</span>'; };
+  if (state.sec === 'open') return warn('Open network - the QR will not contain a password.', 'info');
+  if (!state.pass.length) return warn('Password is empty - ' + secLabel() + ' networks need one.', 'err');
+  if (state.sec === 'WEP') return warn('WEP is an old, weak standard - use WPA2 if you can.', 'warn');
+  if (state.pass.length < 8) return warn('Use 8+ characters for a WPA2 password.', 'warn');
+  n.hidden = true;
+}
+
+/* ---------- contrast helpers ---------- */
+function lum(hex){
+  const h = hex.replace('#','');
+  const c = [0,2,4].map(i => {
+    let v = parseInt(h.substr(i,2),16) / 255;
+    return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+  });
+  return .2126*c[0] + .7152*c[1] + .0722*c[2];
+}
+function updateDesignHint(){
+  const n = $('designHint'); const msgs = []; let cls = 'warn';
+  const l1 = lum(state.fg), l2 = lum(state.bg);
+  const ratio = (Math.max(l1,l2) + .05) / (Math.min(l1,l2) + .05);
+  if (ratio < 2.5){ msgs.push('Contrast is too low - the QR will be hard to scan.'); cls = 'err'; }
+  else if (l1 > l2) msgs.push('Inverted contrast (light QR, dark background) - some older cameras cannot scan it.');
+  if (state.margin < 4) msgs.push('A margin of 4+ modules scans more reliably.');
+  if (state.logo && (state.ecl === 'L' || state.ecl === 'M')) msgs.push('Logo is on - ECC H is recommended.');
+  if (!msgs.length){ n.hidden = true; return; }
+  n.hidden = false; n.className = 'note ' + cls;
+  n.innerHTML = TICONS[cls === 'err' ? 'err' : 'warn'] + '<span>' + esc(msgs.join(' ')) + '</span>';
+}
+
+/* ---------- drawing ---------- */
+function rr(ctx, x, y, w, h, r){
+  r = Math.max(0, Math.min(r, w/2, h/2));
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+}
+function drawOpts(){ return { fg: state.fg, bg: state.bg, style: state.style, margin: state.margin, logo: state.logo }; }
+function drawCanvas(cv, qr, px, o){
+  cv.width = px; cv.height = px;
+  const ctx = cv.getContext('2d');
+  const n = qr.size, cell = px / (n + o.margin * 2), off = o.margin * cell;
+  ctx.fillStyle = o.bg; ctx.fillRect(0, 0, px, px);
+  const b = o.logo ? Math.max(5, Math.round(n * .22)) : 0, lo = (n - b) / 2;
+  const inF = (x, y) => (x < 7 && y < 7) || (x >= n-7 && y < 7) || (x < 7 && y >= n-7);
+  const inL = (x, y) => o.logo && x >= lo-1 && x < lo+b+1 && y >= lo-1 && y < lo+b+1;
+  ctx.fillStyle = o.fg;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++){
+    if (!qr.get(x,y) || inF(x,y) || inL(x,y)) continue;
+    const X = off + x*cell, Y = off + y*cell;
+    if (o.style === 'dots'){ ctx.beginPath(); ctx.arc(X+cell/2, Y+cell/2, cell*.46, 0, 7); ctx.fill(); }
+    else if (o.style === 'rounded'){ rr(ctx, X, Y, cell, cell, cell*.32); ctx.fill(); }
+    else ctx.fillRect(X, Y, cell+.4, cell+.4);
+  }
+  const F = (cx, cy) => {
+    const X = off + cx*cell, Y = off + cy*cell, w = 7*cell;
+    if (o.style === 'dots'){
+      ctx.fillStyle = o.fg; ctx.beginPath(); ctx.arc(X+w/2, Y+w/2, 3.5*cell, 0, 7); ctx.fill();
+      ctx.fillStyle = o.bg; ctx.beginPath(); ctx.arc(X+w/2, Y+w/2, 2.5*cell, 0, 7); ctx.fill();
+      ctx.fillStyle = o.fg; ctx.beginPath(); ctx.arc(X+w/2, Y+w/2, 1.5*cell, 0, 7); ctx.fill();
+    } else {
+      const r = o.style === 'rounded' ? 1.7*cell : 0;
+      ctx.fillStyle = o.fg; rr(ctx, X, Y, w, w, r); ctx.fill();
+      ctx.fillStyle = o.bg; rr(ctx, X+cell, Y+cell, 5*cell, 5*cell, r*.66); ctx.fill();
+      ctx.fillStyle = o.fg; rr(ctx, X+2*cell, Y+2*cell, 3*cell, 3*cell, r*.4); ctx.fill();
+    }
+  };
+  F(0,0); F(n-7,0); F(0,n-7);
+  if (o.logo){
+    const bx = off + (lo-1)*cell, by = off + (lo-1)*cell, bs = (b+2)*cell;
+    ctx.fillStyle = o.bg; rr(ctx, bx, by, bs, bs, cell*1.3); ctx.fill();
+    const lw = Math.max(1, cell*.18);
+    ctx.strokeStyle = o.fg; ctx.globalAlpha = .15; ctx.lineWidth = lw;
+    rr(ctx, bx+lw/2, by+lw/2, bs-lw, bs-lw, cell*1.2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    const cx = bx + bs/2, cy = by + bs*.62;
+    ctx.strokeStyle = o.fg; ctx.lineCap = 'round'; ctx.lineWidth = bs*.085;
+    [.16,.30,.44].forEach(f => { ctx.beginPath(); ctx.arc(cx, cy, bs*f, Math.PI*1.25, Math.PI*1.75); ctx.stroke(); });
+    ctx.fillStyle = o.fg; ctx.beginPath(); ctx.arc(cx, cy, bs*.06, 0, 7); ctx.fill();
+  }
+}
+function buildSVG(qr, px, o){
+  const R = v => Math.round(v*100)/100;
+  const n = qr.size, cell = px/(n + o.margin*2), off = o.margin*cell;
+  const b = o.logo ? Math.max(5, Math.round(n*.22)) : 0, lo = (n-b)/2;
+  const inF = (x,y) => (x<7&&y<7)||(x>=n-7&&y<7)||(x<7&&y>=n-7);
+  const inL = (x,y) => o.logo && x>=lo-1 && x<lo+b+1 && y>=lo-1 && y<lo+b+1;
+  let s = '<svg xmlns="http://www.w3.org/2000/svg" width="'+px+'" height="'+px+'" viewBox="0 0 '+px+' '+px+'">';
+  s += '<rect width="'+px+'" height="'+px+'" fill="'+o.bg+'"/>';
+  s += '<g fill="'+o.fg+'">';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++){
+    if (!qr.get(x,y) || inF(x,y) || inL(x,y)) continue;
+    const X = R(off+x*cell), Y = R(off+y*cell);
+    if (o.style === 'dots') s += '<circle cx="'+R(X+cell/2)+'" cy="'+R(Y+cell/2)+'" r="'+R(cell*.46)+'"/>';
+    else if (o.style === 'rounded') s += '<rect x="'+X+'" y="'+Y+'" width="'+R(cell)+'" height="'+R(cell)+'" rx="'+R(cell*.32)+'"/>';
+    else s += '<rect x="'+X+'" y="'+Y+'" width="'+R(cell)+'" height="'+R(cell)+'"/>';
+  }
+  const F = (cx, cy) => {
+    const X = off+cx*cell, Y = off+cy*cell, w = 7*cell;
+    if (o.style === 'dots'){
+      s += '<circle cx="'+R(X+w/2)+'" cy="'+R(Y+w/2)+'" r="'+R(3.5*cell)+'" fill="'+o.fg+'"/>';
+      s += '<circle cx="'+R(X+w/2)+'" cy="'+R(Y+w/2)+'" r="'+R(2.5*cell)+'" fill="'+o.bg+'"/>';
+      s += '<circle cx="'+R(X+w/2)+'" cy="'+R(Y+w/2)+'" r="'+R(1.5*cell)+'" fill="'+o.fg+'"/>';
+    } else {
+      const r = o.style === 'rounded' ? 1.7*cell : 0;
+      s += '<rect x="'+R(X)+'" y="'+R(Y)+'" width="'+R(w)+'" height="'+R(w)+'" rx="'+R(r)+'" fill="'+o.fg+'"/>';
+      s += '<rect x="'+R(X+cell)+'" y="'+R(Y+cell)+'" width="'+R(5*cell)+'" height="'+R(5*cell)+'" rx="'+R(r*.66)+'" fill="'+o.bg+'"/>';
+      s += '<rect x="'+R(X+2*cell)+'" y="'+R(Y+2*cell)+'" width="'+R(3*cell)+'" height="'+R(3*cell)+'" rx="'+R(r*.4)+'" fill="'+o.fg+'"/>';
+    }
+  };
+  F(0,0); F(n-7,0); F(0,n-7);
+  s += '</g>';
+  if (o.logo){
+    const bx = off+(lo-1)*cell, by = off+(lo-1)*cell, bs = (b+2)*cell;
+    s += '<rect x="'+R(bx)+'" y="'+R(by)+'" width="'+R(bs)+'" height="'+R(bs)+'" rx="'+R(cell*1.3)+'" fill="'+o.bg+'"/>';
+    const lw = Math.max(1, cell*.18);
+    s += '<rect x="'+R(bx+lw/2)+'" y="'+R(by+lw/2)+'" width="'+R(bs-lw)+'" height="'+R(bs-lw)+'" rx="'+R(cell*1.2)+'" fill="none" stroke="'+o.fg+'" stroke-opacity=".15" stroke-width="'+R(lw)+'"/>';
+    const cx = bx+bs/2, cy = by+bs*.62, k = Math.SQRT1_2;
+    [.16,.30,.44].forEach(f => {
+      const r = bs*f;
+      s += '<path d="M'+R(cx-r*k)+' '+R(cy-r*k)+' A'+R(r)+' '+R(r)+' 0 0 1 '+R(cx+r*k)+' '+R(cy-r*k)+'" fill="none" stroke="'+o.fg+'" stroke-width="'+R(bs*.085)+'" stroke-linecap="round"/>';
+    });
+    s += '<circle cx="'+R(cx)+'" cy="'+R(cy)+'" r="'+R(bs*.06)+'" fill="'+o.fg+'"/>';
+  }
+  return s + '</svg>';
+}
+function drawPreview(){
+  if (!currentQR || $('qrFrame').hidden) return;
+  const w = $('qrWrap').clientWidth || 320;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  drawCanvas($('qrCanvas'), currentQR, Math.round(w*dpr), drawOpts());
+}
+
+/* ---------- card state ---------- */
+function setActions(on){
+  ['pngBtn','svgBtn','printBtn','saveBtn','copyBtn'].forEach(id => $(id).disabled = !on);
+}
+function setCardState(kind, msg, showFix){
+  $('qrFrame').hidden = kind !== 'ok';
+  $('emptyState').hidden = kind !== 'empty';
+  $('errorState').hidden = kind !== 'error';
+  $('captionBlock').hidden = kind !== 'ok' || !state.caption;
+  if (kind === 'error'){
+    $('errorMsg').textContent = msg || '';
+    $('errorFix').hidden = !showFix;
+  }
+}
+function updateCardHeader(){
+  const name = state.ssid.trim() || '-';
+  $('cardSsid').textContent = name;
+  $('capSsid').textContent = name;
+  const sb = $('secBadge');
+  sb.textContent = secLabel();
+  sb.classList.toggle('open', state.sec === 'open');
+  $('hiddenBadge').hidden = !state.hidden;
+}
+function updatePayloadBox(payload){
+  if (!payload){ $('payloadTxt').textContent = '-'; $('payloadMeta').textContent = '-'; return; }
+  const html = esc(payload).replace(/(^|;)(WIFI:|T:|S:|P:|H:)/g, '$1<span class="k">$2</span>');
+  $('payloadTxt').innerHTML = html;
+  $('payloadMeta').textContent = currentQR
+    ? currentQR.bytes + 'B · v' + currentQR.version + ' ' + currentQR.size + '×' + currentQR.size + ' · ECC ' + currentQR.ecl + ' · mask ' + currentQR.mask
+    : '-';
+}
+function regenerate(){
+  updateCardHeader(); updateCounters(); updateStrength(); updatePassNote(); updateDesignHint();
+  const ssid = state.ssid.trim();
+  if (!ssid){ currentQR = null; currentPayload = ''; setCardState('empty'); updatePayloadBox(null); setActions(false); return; }
+  if (state.sec !== 'open' && !state.pass){
+    currentQR = null; currentPayload = '';
+    setCardState('error', 'Password is empty - ' + secLabel() + ' networks need one.', false);
+    updatePayloadBox(null); setActions(false); return;
+  }
+  const payload = buildPayload();
+  try {
+    currentQR = QREncoder.encode(payload, state.ecl);
+    currentPayload = payload;
+    setCardState('ok'); drawPreview(); updatePayloadBox(payload); setActions(true);
+  } catch(e){
+    currentQR = null; currentPayload = payload;
+    const over = e && e.code === 'overflow';
+    setCardState('error', over
+      ? 'Data exceeds QR capacity - shorten the password or lower error correction.'
+      : 'Something went wrong building the QR. Check your input.', over);
+    updatePayloadBox(payload); setActions(false);
+  }
+}
+const regenDebounced = debounce(regenerate, 220);
+function popCard(){
+  const w = $('qrWrap');
+  w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop');
+}
+function fireGenerate(){
+  if (!state.ssid.trim()){
+    const inp = $('ssidIn');
+    inp.classList.add('err','shake'); setTimeout(() => inp.classList.remove('shake'), 450);
+    inp.focus(); beep('error'); toast('Enter a network name (SSID) first.', 'err');
+    return;
+  }
+  regenerate();
+  if (currentQR){
+    const card = $('qrCard'), w = $('qrWrap');
+    card.classList.remove('burst'); void card.offsetWidth; card.classList.add('burst');
+    w.classList.remove('scan'); void w.offsetWidth; w.classList.add('scan');
+    popCard(); beep('success');
+    toast('QR ready! Scan it with your camera.', 'ok');
+  } else {
+    beep('error');
+    toast($('errorMsg').textContent || 'QR could not be built.', 'err');
+  }
+}
+
+/* ---------- controls sync ---------- */
+function paintRange(el){
+  const p = (el.value - el.min) / (el.max - el.min) * 100;
+  el.style.background = 'linear-gradient(90deg, var(--cyan) ' + p + '%, rgba(148,180,255,.14) ' + p + '%)';
+}
+function paintAllRanges(){ ['sizeRange','marginRange','blurRange','dimRange'].forEach(id => paintRange($(id))); }
+function applyScene(){
+  document.documentElement.style.setProperty('--bgBlur', state.blur + 'px');
+  document.documentElement.style.setProperty('--dimA', (state.dim/100).toFixed(2));
+  $('blurOut').textContent = state.blur + ' px';
+  $('dimOut').textContent = state.dim + '%';
+}
+function applyAllControls(){
+  $('ssidIn').value = state.ssid; $('passIn').value = state.pass;
+  $('secSel').value = state.sec; $('hiddenTgl').checked = state.hidden;
+  $('passIn').disabled = state.sec === 'open'; $('eyeBtn').disabled = state.sec === 'open';
+  $('styleSel').value = state.style; $('eccSel').value = state.ecl;
+  $('sizeRange').value = state.size; $('sizeOut').textContent = state.size + ' px';
+  $('marginRange').value = state.margin; $('marginOut').textContent = state.margin + ' modules';
+  $('fgColor').value = state.fg; $('fgHex').value = state.fg.toUpperCase();
+  $('bgColor').value = state.bg; $('bgHex').value = state.bg.toUpperCase();
+  $('logoTgl').checked = state.logo; $('captionTgl').checked = state.caption;
+  $('blurRange').value = state.blur; $('dimRange').value = state.dim;
+  applyScene(); paintAllRanges(); updateSoundUI();
+}
+
+/* ---------- background ---------- */
+function setBgStatus(ok, label){
+  $('bgDot').className = 'dot ' + (ok ? 'ok' : 'warn');
+  $('bgChipLbl').textContent = label;
+  $('bgVisual').classList.toggle('has-photo', ok);
+  $('bgPhoto').classList.toggle('on', ok);
+}
+function probeBg(announce){
+  const img = new Image();
+  img.onload = () => {
+    if (customBgURL){ URL.revokeObjectURL(customBgURL); customBgURL = null; }
+    $('bgPhoto').style.backgroundImage = "url('background.jpg')";
+    setBgStatus(true, 'background.jpg');
+    $('sceneNote').className = 'note ok';
+    $('sceneNote').innerHTML = TICONS.ok + '<span><b>background.jpg loaded.</b> Use blur and overlay to tune it to your taste.</span>';
+    if (announce){ toast('background.jpg applied.', 'ok'); beep('success'); }
+  };
+  img.onerror = () => {
+    setBgStatus(false, 'background.jpg');
+    $('sceneNote').className = 'note warn';
+    $('sceneNote').innerHTML = TICONS.warn + '<span><b>background.jpg not found.</b> Name your image <b>background.jpg</b> and save it in the same folder as this HTML file - or pick an image below to preview it.</span>';
+    if (announce) toast('background.jpg was not found in that folder.', 'warn');
+  };
+  img.src = 'background.jpg';
+}
+
+/* ---------- saved networks ---------- */
+let saved = store.get('wqr.saved', null);
+if (!Array.isArray(saved)){
+  saved = [
+    {ssid:'HomeNet_5G', pass:'coffee-and-wifi-2026', sec:'WPA', hidden:false},
+    {ssid:'Cafe_Guest_5G', pass:'guest-welcome-2026', sec:'WPA', hidden:false}
+  ];
+  store.set('wqr.saved', saved);
+}
+const persistSaved = () => store.set('wqr.saved', saved);
+function renderSaved(){
+  const list = $('savedList');
+  list.innerHTML = '';
+  $('savedEmpty').hidden = saved.length > 0;
+  saved.forEach((it, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'chip'; chip.setAttribute('role','listitem');
+    const lock = it.sec === 'open'
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 7.6-1.7"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>';
+    chip.innerHTML = '<button type="button" class="chip-load" data-i="'+i+'" title="Load">' + lock +
+      '<span>' + esc(it.ssid) + '</span><small>' + esc(it.sec === 'open' ? 'OPEN' : it.sec) + '</small></button>' +
+      '<button type="button" class="chip-del" data-i="'+i+'" aria-label="Delete ' + esc(it.ssid) + '" title="Delete">×</button>';
+    list.appendChild(chip);
+  });
+}
+function loadNetwork(it){
+  state.ssid = it.ssid; state.pass = it.pass; state.sec = it.sec; state.hidden = !!it.hidden;
+  $('ssidIn').value = it.ssid; $('passIn').value = it.pass; $('secSel').value = it.sec; $('hiddenTgl').checked = state.hidden;
+  $('passIn').disabled = state.sec === 'open'; $('eyeBtn').disabled = state.sec === 'open';
+  $('ssidIn').classList.remove('err');
+  regenerate(); popCard(); beep('tick');
+  toast('"' + it.ssid + '" loaded.', 'info');
+}
+function saveCurrent(){
+  if (!currentQR){ beep('error'); toast('Build a complete QR first, then save.', 'err'); return; }
+  const item = {ssid: state.ssid.trim(), pass: state.pass, sec: state.sec, hidden: state.hidden};
+  if (saved.some(s => s.ssid === item.ssid && s.pass === item.pass && s.sec === item.sec && !!s.hidden === item.hidden)){
+    toast('This network is already saved.', 'info'); return;
+  }
+  saved.unshift(item);
+  if (saved.length > 8) saved.length = 8;
+  persistSaved(); renderSaved(); beep('save');
+  toast('"' + item.ssid + '" saved.', 'ok');
+}
+function deleteSaved(i){
+  const item = saved[i]; if (!item) return;
+  saved.splice(i, 1); persistSaved(); renderSaved(); beep('toggle');
+  toast('"' + item.ssid + '" deleted.', 'warn', {label:'Undo', fn(){
+    saved.splice(Math.min(i, saved.length), 0, item);
+    persistSaved(); renderSaved(); beep('success'); toast('Restored.', 'ok');
+  }});
+}
+
+/* ---------- exports ---------- */
+function exportCanvas(px){
+  const c = document.createElement('canvas');
+  drawCanvas(c, currentQR, px || state.size, drawOpts());
+  return c;
+}
+function fileBase(){
+  return 'wifi-qr-' + (state.ssid.trim().replace(/[^\w-]+/g,'_').slice(0,32) || 'network');
+}
+function downloadPNG(){
+  if (!currentQR) return;
+  const c = exportCanvas();
+  const done = url => {
+    const a = document.createElement('a');
+    a.href = url; a.download = fileBase() + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    beep('download'); toast('PNG (' + state.size + 'px) downloading.', 'ok');
+  };
+  if (c.toBlob){
+    c.toBlob(b => {
+      if (!b){ done(c.toDataURL('image/png')); return; }
+      const u = URL.createObjectURL(b); done(u);
+      setTimeout(() => URL.revokeObjectURL(u), 5000);
+    }, 'image/png');
+  } else done(c.toDataURL('image/png'));
+}
+function downloadSVG(){
+  if (!currentQR) return;
+  const blob = new Blob([buildSVG(currentQR, state.size, drawOpts())], {type:'image/svg+xml;charset=utf-8'});
+  const u = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = u; a.download = fileBase() + '.svg';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+  beep('download'); toast('SVG (vector) downloading.', 'ok');
+}
+function copyPayload(){
+  if (!currentPayload) return;
+  const ok = () => { beep('copy'); toast('Payload copied.', 'ok'); };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = currentPayload; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); ok(); } catch(e){ toast('Copy failed - select it manually.', 'err'); }
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(currentPayload).then(ok, fallback);
+  else fallback();
+}
+function updatePrintSheet(){
+  const has = !!currentQR;
+  $('printImg').style.display = has ? '' : 'none';
+  $('printSsid').textContent = has ? state.ssid.trim() : 'No QR generated yet';
+  $('printSec').textContent = has ? secLabel() + (state.hidden ? ' · Hidden network' : '') : 'Enter an SSID and password first.';
+  if (has) $('printImg').src = exportCanvas(1024).toDataURL('image/png');
+}
+function printCard(){
+  if (!currentQR) return;
+  updatePrintSheet(); beep('tick');
+  setTimeout(() => window.print(), 60);
+}
+
+/* ---------- style actions ---------- */
+const PALETTES = [
+  ['#0B1020','#FFFFFF'],['#062A33','#D9FBEF'],['#1E1B4B','#EEF2FF'],['#3B0764','#FDF4FF'],
+  ['#052E16','#ECFDF5'],['#7C2D12','#FFF7ED'],['#0F172A','#FDE68A'],['#111827','#A5F3FC'],
+  ['#4A044E','#FAE8FF'],['#082F49','#E0F2FE']
+];
+function randomizeStyle(){
+  const p = PALETTES[Math.floor(Math.random()*PALETTES.length)];
+  state.fg = p[0]; state.bg = p[1];
+  state.style = ['square','rounded','dots'][Math.floor(Math.random()*3)];
+  state.margin = 2 + Math.floor(Math.random()*4);
+  applyAllControls(); regenerate(); popCard(); persistSettings();
+  beep('toggle'); toast('New style applied - how is it?', 'info');
+}
+function resetStyle(){
+  ['style','fg','bg','margin','ecl','logo','caption','size','blur','dim'].forEach(k => state[k] = DEFAULTS[k]);
+  applyAllControls(); regenerate(); popCard(); persistSettings();
+  beep('toggle'); toast('Style reset.', 'info');
+}
+
+/* ---------- events ---------- */
+function bindEvents(){
+  $('netForm').addEventListener('submit', e => { e.preventDefault(); fireGenerate(); });
+  $('ssidIn').addEventListener('input', e => { state.ssid = e.target.value; e.target.classList.remove('err'); regenDebounced(); });
+  $('passIn').addEventListener('input', e => { state.pass = e.target.value; regenDebounced(); });
+  $('eyeBtn').addEventListener('click', () => {
+    showPass = !showPass;
+    $('passIn').type = showPass ? 'text' : 'password';
+    $('icoEye').hidden = showPass; $('icoEyeOff').hidden = !showPass;
+    beep('tick');
+  });
+  $('secSel').addEventListener('change', e => {
+    state.sec = e.target.value;
+    $('passIn').disabled = state.sec === 'open'; $('eyeBtn').disabled = state.sec === 'open';
+    beep('tick'); regenerate();
+  });
+  $('hiddenTgl').addEventListener('change', e => { state.hidden = e.target.checked; beep('tick'); regenerate(); });
+
+  $('styleSel').addEventListener('change', e => { state.style = e.target.value; beep('tick'); drawPreview(); updateDesignHint(); persistSettings(); });
+  $('eccSel').addEventListener('change', e => { state.ecl = e.target.value; beep('tick'); regenerate(); persistSettings(); });
+  $('sizeRange').addEventListener('input', e => { state.size = +e.target.value; $('sizeOut').textContent = state.size + ' px'; paintRange(e.target); persistSettings(); });
+  $('marginRange').addEventListener('input', e => { state.margin = +e.target.value; $('marginOut').textContent = state.margin + ' modules'; paintRange(e.target); drawPreview(); updateDesignHint(); persistSettings(); });
+
+  const bindColor = (colorId, hexId, key) => {
+    $(colorId).addEventListener('input', e => {
+      state[key] = e.target.value.toUpperCase(); $(hexId).value = state[key];
+      drawPreview(); updateDesignHint(); persistSettings();
+    });
+    $(hexId).addEventListener('input', e => {
+      let v = e.target.value.trim();
+      if (!v.startsWith('#')) v = '#' + v;
+      if (/^#[0-9a-fA-F]{6}$/.test(v)){
+        state[key] = v.toUpperCase(); $(colorId).value = v;
+        drawPreview(); updateDesignHint(); persistSettings();
+      }
+    });
+    $(hexId).addEventListener('blur', e => { e.target.value = state[key]; });
+  };
+  bindColor('fgColor','fgHex','fg'); bindColor('bgColor','bgHex','bg');
+
+  $('logoTgl').addEventListener('change', e => {
+    state.logo = e.target.checked;
+    if (state.logo && (state.ecl === 'L' || state.ecl === 'M')){
+      state.ecl = 'H'; $('eccSel').value = 'H';
+      toast('Logo needs ECC H - switched for you.', 'info');
+    }
+    beep('tick'); regenerate(); persistSettings();
+  });
+  $('captionTgl').addEventListener('change', e => {
+    state.caption = e.target.checked;
+    $('captionBlock').hidden = !state.caption || !currentQR;
+    beep('tick'); persistSettings();
+  });
+  $('randBtn').addEventListener('click', randomizeStyle);
+  $('resetBtn').addEventListener('click', resetStyle);
+  $('errorFix').addEventListener('click', () => {
+    state.ecl = 'L'; state.logo = false;
+    $('eccSel').value = 'L'; $('logoTgl').checked = false;
+    regenerate(); persistSettings();
+    if (currentQR){ beep('success'); toast('Lowered error correction - QR built.', 'ok'); }
+  });
+
+  $('blurRange').addEventListener('input', e => { state.blur = +e.target.value; applyScene(); paintRange(e.target); persistSettings(); });
+  $('dimRange').addEventListener('input', e => { state.dim = +e.target.value; applyScene(); paintRange(e.target); persistSettings(); });
+  $('uploadBtn').addEventListener('click', () => $('fileIn').click());
+  $('fileIn').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (customBgURL) URL.revokeObjectURL(customBgURL);
+    customBgURL = URL.createObjectURL(f);
+    $('bgPhoto').style.backgroundImage = 'url("' + customBgURL + '")';
+    setBgStatus(true, 'custom image');
+    $('sceneNote').className = 'note info';
+    $('sceneNote').innerHTML = TICONS.info + '<span>Preview applied. To make it <b>permanent</b>, name this image <b>background.jpg</b> and save it next to the HTML file.</span>';
+    beep('success'); toast('Background preview applied.', 'ok');
+    e.target.value = '';
+  });
+  $('restoreBtn').addEventListener('click', () => { probeBg(true); beep('tick'); });
+  $('bgChip').addEventListener('click', () => { $('scene').scrollIntoView({behavior:'smooth', block:'start'}); beep('tick'); });
+
+  $('soundBtn').addEventListener('click', () => {
+    state.sound = !state.sound; updateSoundUI(); persistSettings();
+    if (state.sound) beep('toggle');
+    toast('Sound ' + (state.sound ? 'on' : 'off') + '.', 'info');
+  });
+
+  $('pngBtn').addEventListener('click', downloadPNG);
+  $('svgBtn').addEventListener('click', downloadSVG);
+  $('printBtn').addEventListener('click', printCard);
+  $('copyBtn').addEventListener('click', copyPayload);
+  $('saveBtn').addEventListener('click', saveCurrent);
+  window.addEventListener('beforeprint', updatePrintSheet);
+
+  $('savedList').addEventListener('click', e => {
+    const del = e.target.closest('.chip-del');
+    if (del){ deleteSaved(+del.dataset.i); return; }
+    const load = e.target.closest('.chip-load');
+    if (load){ const it = saved[+load.dataset.i]; if (it) loadNetwork(it); }
+  });
+
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); fireGenerate(); }
+  });
+  $('qrWrap').addEventListener('animationend', e => {
+    if (e.animationName === 'sweep') $('qrWrap').classList.remove('scan');
+    if (e.animationName === 'qrPop') $('qrWrap').classList.remove('pop');
+  });
+  $('qrCard').addEventListener('animationend', e => {
+    if (e.animationName === 'burst' && e.target === $('qrCard').querySelector('.card-fx i:last-child')) $('qrCard').classList.remove('burst');
+  });
+}
+
+/* ---------- reveal, scrollspy, resize ---------- */
+function initReveal(){
+  const els = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)){ els.forEach(el => el.classList.add('in')); return; }
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(en => { if (en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
+  }, {threshold:.1});
+  els.forEach(el => io.observe(el));
+}
+function initSpy(){
+  if (!('IntersectionObserver' in window)) return;
+  const links = document.querySelectorAll('.nav-link');
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (en.isIntersecting){
+        links.forEach(l => l.classList.toggle('active', l.dataset.sec === en.target.id));
+      }
+    });
+  }, {rootMargin:'-40% 0px -55% 0px'});
+  ['network','design','scene','saved'].forEach(id => io.observe($(id)));
+}
+function initResize(){
+  let raf = 0;
+  const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawPreview); };
+  if ('ResizeObserver' in window) new ResizeObserver(redraw).observe($('qrWrap'));
+  window.addEventListener('resize', redraw);
+}
+
+/* ---------- init ---------- */
+loadSettings();
+applyAllControls();
+bindEvents();
+renderSaved();
+probeBg(false);
+regenerate();
+initReveal();
+initSpy();
+initResize();
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+# free-wifi-qr-code-generator
